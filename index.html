@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshCart - Grocery Shopping List</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-brand-100 selection:text-brand-700">
+
+    <!-- Header & Summary Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                        <i data-lucide="shopping-basket" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900 tracking-tight leading-none">FreshCart</h1>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <span class="text-xs text-slate-500 font-medium">Monthly List:</span>
+                            <input 
+                                type="month" 
+                                id="active-month-input" 
+                                aria-label="Active Shopping Month"
+                                class="text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200/80 rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+                            >
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Header Right Controls: JSON Backup & Live Progress -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button
+                        type="button"
+                        id="btn-export-json"
+                        title="Download backup as JSON"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-brand-600"></i>
+                        <span class="hidden sm:inline">Export JSON</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-import-json"
+                        title="Restore from JSON file"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-sky-600"></i>
+                        <span class="hidden sm:inline">Import</span>
+                    </button>
+                    <input type="file" id="json-file-input" accept=".json,application/json" class="hidden">
+
+                    <!-- Progress Ring & Counter -->
+                    <div class="flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl">
+                        <div class="relative w-7 h-7 flex items-center justify-center">
+                            <svg class="w-7 h-7 -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-slate-200" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                                <path id="progress-ring" class="text-brand-600 transition-all duration-300" stroke-dasharray="0, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                            </svg>
+                            <span id="progress-percent" class="text-[9px] font-bold text-slate-700 absolute">0%</span>
+                        </div>
+                        <div class="text-xs leading-tight hidden sm:block">
+                            <div class="font-bold text-slate-800"><span id="remaining-count">0</span> left</div>
+                            <div class="text-[11px] text-slate-400">of <span id="total-count">0</span> items</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+        <!-- Cost & Budget Tracker Bar -->
+        <section class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Trip Cost & Budget</span>
+                    <select id="currency-select" aria-label="Currency" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="$">$ USD</option>
+                        <option value="₹">₹ INR</option>
+                        <option value="€">€ EUR</option>
+                        <option value="£">£ GBP</option>
+                        <option value="¥">¥ JPY</option>
+                        <option value="C$">C$ CAD</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-toggle-budget" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                        <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+                        <span id="budget-btn-label">Set Budget</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inline Budget Input Form -->
+            <form id="budget-form" class="hidden items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                <span class="currency-symbol-label text-xs font-bold text-slate-500 pl-1">$</span>
+                <input type="number" id="budget-input" step="0.01" min="0" placeholder="Monthly budget limit..." class="flex-1 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none">
+                <button type="submit" class="px-3 py-1 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg cursor-pointer">Save</button>
+                <button type="button" id="btn-clear-budget" class="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">Clear</button>
+            </form>
+
+            <!-- 3-Column Cost Metrics -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <div class="text-[11px] font-medium text-slate-500">Est. Remaining</div>
+                    <div id="stat-remaining-cost" class="text-sm sm:text-base font-bold text-slate-900 tabular-nums mt-0.5">$0.00</div>
+                </div>
+                <div class="bg-emerald-50/70 rounded-xl p-2.5 border border-emerald-100">
+                    <div class="text-[11px] font-medium text-emerald-700">In Cart / Spent</div>
+                    <div id="stat-spent-cost" class="text-sm sm:text-base font-bold text-emerald-700 tabular-nums mt-0.5">$0.00</div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <div class="text-[11px] font-medium text-slate-500">Total Trip Est.</div>
+                    <div id="stat-total-cost" class="text-sm sm:text-base font-bold text-slate-900 tabular-nums mt-0.5">$0.00</div>
+                </div>
+            </div>
+
+            <!-- Budget Progress Bar -->
+            <div id="budget-progress-container" class="hidden space-y-1.5 pt-1">
+                <div class="flex items-center justify-between text-xs">
+                    <span id="budget-status-text" class="font-medium text-slate-600">0% of budget</span>
+                    <span id="budget-remaining-text" class="text-emerald-600 font-semibold tabular-nums">$0.00 left</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="budget-progress-bar" class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Add Grocery Item Card -->
+        <section class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs">
+            <form id="add-item-form" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <!-- Item Name -->
+                    <div class="sm:col-span-6">
+                        <label for="item-name" class="sr-only">Grocery Item</label>
+                        <input 
+                            type="text" 
+                            id="item-name" 
+                            placeholder="Add grocery item (e.g., Organic Milk)..." 
+                            required
+                            autocomplete="off"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all"
+                        >
+                    </div>
+
+                    <!-- Quantity -->
+                    <div class="sm:col-span-3">
+                        <label for="item-qty" class="sr-only">Quantity</label>
+                        <input 
+                            type="text" 
+                            id="item-qty" 
+                            placeholder="Qty (e.g., 2 lbs)" 
+                            autocomplete="off"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all"
+                        >
+                    </div>
+
+                    <!-- Optional Price -->
+                    <div class="sm:col-span-3 relative">
+                        <label for="item-price" class="sr-only">Price</label>
+                        <span id="add-form-currency" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 pointer-events-none">$</span>
+                        <input 
+                            type="number" 
+                            id="item-price" 
+                            step="0.01" 
+                            min="0" 
+                            placeholder="Price" 
+                            class="w-full pl-7 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all tabular-nums"
+                        >
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                    <!-- Category Selector -->
+                    <div class="flex items-center gap-2 flex-1">
+                        <label for="item-category" class="text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Aisle:</label>
+                        <select 
+                            id="item-category" 
+                            class="w-full sm:w-auto flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all cursor-pointer"
+                        >
+                            <!-- Populated dynamically by JS -->
+                        </select>
+                        <button
+                            type="button"
+                            id="btn-open-new-aisle"
+                            title="Add or Manage Custom Aisles"
+                            class="inline-flex items-center gap-1 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap border border-slate-200/80"
+                        >
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-brand-600"></i>
+                            <span>New Aisle</span>
+                        </button>
+                    </div>
+
+                    <!-- Add Button -->
+                    <button 
+                        type="submit" 
+                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white font-semibold rounded-xl shadow-sm transition-all cursor-pointer text-sm sm:text-base"
+                    >
+                        <i data-lucide="plus" class="w-5 h-5"></i>
+                        <span>Add Item</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Controls: Filter & Grouping -->
+        <section class="space-y-3">
+            <!-- Three-Tab Navigation: To Buy, Completed, Deleted -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-200/80 p-1.5 rounded-2xl">
+                <button 
+                    type="button" 
+                    id="tab-to-buy" 
+                    onclick="setActiveTab('to-buy')"
+                    class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-white text-slate-900 shadow-sm"
+                >
+                    <i data-lucide="shopping-bag" class="w-4 h-4 text-brand-600 shrink-0"></i>
+                    <span>To Buy</span>
+                    <span id="tab-count-to-buy" class="px-1.5 py-0.5 text-[11px] rounded-full bg-brand-100 text-brand-700 font-bold">0</span>
+                </button>
+
+                <button 
+                    type="button" 
+                    id="tab-completed" 
+                    onclick="setActiveTab('completed')"
+                    class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900"
+                >
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                    <span>Completed</span>
+                    <span id="tab-count-completed" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+                </button>
+
+                <button 
+                    type="button" 
+                    id="tab-deleted" 
+                    onclick="setActiveTab('deleted')"
+                    class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900"
+                >
+                    <i data-lucide="trash-2" class="w-4 h-4 text-rose-500 shrink-0"></i>
+                    <span>Deleted</span>
+                    <span id="tab-count-deleted" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+                </button>
+            </div>
+
+            <!-- To Buy Sub-controls (Grouping & Aisle Filters) -->
+            <div id="to-buy-controls" class="space-y-3 pt-1">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <!-- View Mode Toggle -->
+                    <div class="inline-flex bg-slate-200/70 p-1 rounded-xl">
+                        <button 
+                            type="button" 
+                            id="btn-group-category" 
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="layers" class="w-3.5 h-3.5 text-brand-600"></i>
+                            Group by Aisle
+                        </button>
+                        <button 
+                            type="button" 
+                            id="btn-group-flat" 
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                            All Items
+                        </button>
+                    </div>
+
+                    <!-- Sample List Quick Action (Shown only when list has no items at all) -->
+                    <button 
+                        type="button" 
+                        id="btn-load-sample" 
+                        class="hidden text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                    >
+                        + Load Sample List
+                    </button>
+                </div>
+
+                <!-- Horizontal Scrollable Category Filter Pills -->
+                <div class="flex items-center gap-2">
+                    <div id="category-filters" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar flex-1">
+                        <!-- Filter buttons injected by JS -->
+                    </div>
+                    <button
+                        type="button"
+                        id="btn-filter-new-aisle"
+                        title="Add Custom Aisle"
+                        class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border border-dashed border-brand-400 text-brand-700 bg-brand-50/70 hover:bg-brand-100 shrink-0 mb-1"
+                    >
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>New Aisle</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- View 1: Active "To Buy" Section -->
+        <section id="section-to-buy" class="space-y-4">
+            <div id="active-list-container" class="space-y-4">
+                <!-- Active items rendered here -->
+            </div>
+
+            <!-- Empty State for To Buy -->
+            <div id="empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-3">
+                <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="shopping-cart" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">Your shopping list is empty</h3>
+                    <p class="text-sm text-slate-500 mt-1">Add items above to start building your grocery list.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- View 2: "Completed" (In Cart) Section -->
+        <section id="section-completed" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>
+                    <h2 class="text-sm font-bold text-slate-800">Completed / In Cart (<span id="completed-count">0</span>)</h2>
+                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-lg tabular-nums">
+                        Total: <span id="completed-total-cost">$0.00</span>
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button 
+                        type="button" 
+                        id="restock-all-btn" 
+                        title="Move all completed items back to To Buy for next month"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 border border-brand-200/80 px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                    >
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Start Next Month (Restock All)</span>
+                    </button>
+
+                    <button 
+                        type="button" 
+                        id="clear-completed-btn" 
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                    >
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Clear Completed</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="completed-list-container" class="space-y-2">
+                <!-- Completed items rendered here -->
+            </div>
+
+            <!-- Empty State for Completed -->
+            <div id="empty-completed-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-3">
+                <div class="w-12 h-12 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">No completed items yet</h3>
+                    <p class="text-sm text-slate-500 mt-1">Check off items in your To Buy list as you place them in your cart.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- View 3: "Deleted" (Trash/Bin) Section -->
+        <section id="section-deleted" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                    <h2 class="text-sm font-bold text-slate-800">Deleted Items (<span id="deleted-count">0</span>)</h2>
+                    <span class="text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-lg tabular-nums">
+                        Total: <span id="deleted-total-cost">$0.00</span>
+                    </span>
+                </div>
+
+                <button 
+                    type="button" 
+                    id="empty-deleted-btn" 
+                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                >
+                    <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                    <span>Empty Deleted</span>
+                </button>
+            </div>
+
+            <div id="deleted-list-container" class="space-y-2">
+                <!-- Deleted items rendered here -->
+            </div>
+
+            <!-- Empty State for Deleted -->
+            <div id="empty-deleted-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center space-y-3">
+                <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="trash-2" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">Trash is empty</h3>
+                    <p class="text-sm text-slate-500 mt-1">Deleted items appear here so you can restore them if needed.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Custom Aisle Modal (Create & Manage Custom Aisles) -->
+    <div id="aisle-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-5 animate-fade-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center">
+                        <i data-lucide="tag" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Add Custom Aisle</h3>
+                        <p class="text-xs text-slate-500">Create a new store section for your list</p>
+                    </div>
+                </div>
+                <button type="button" id="btn-close-aisle-modal" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="new-aisle-form" class="space-y-4">
+                <!-- Aisle Name -->
+                <div>
+                    <label for="custom-aisle-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Aisle Name</label>
+                    <input 
+                        type="text" 
+                        id="custom-aisle-name" 
+                        placeholder="e.g., Snacks, Pet Supplies, Spices..." 
+                        maxlength="28"
+                        required
+                        autocomplete="off"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all"
+                    >
+                </div>
+
+                <!-- Emoji Picker -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Pick an Icon</label>
+                    <div id="emoji-picker-grid" class="grid grid-cols-5 gap-2">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Badge Color Picker -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Badge Color</label>
+                    <div id="color-picker-grid" class="flex flex-wrap gap-2">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" id="btn-cancel-aisle" class="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition-all cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Create Aisle</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Manage Existing Custom Aisles -->
+            <div id="custom-aisles-manage-section" class="hidden border-t border-slate-100 pt-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Custom Aisles</h4>
+                    <span class="text-[11px] text-slate-400">Deleting moves items to Other</span>
+                </div>
+                <div id="custom-aisles-list" class="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                    <!-- Custom aisles list injected by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification (Replaces alert) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 z-50">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-400"></i>
+        <span id="toast-message">Action completed</span>
+    </div>
+
+    <!-- Custom CSS for hiding scrollbars cleanly on category filter row -->
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+
+    <script>
+        /**
+         * FreshCart - Grocery Shopping List Application
+         * Manages state, localStorage persistence, custom aisles, filtering, grouping, and DOM updates.
+         */
+
+        // Default Built-in Category Metadata (Icons & Tailwind Color Badges)
+        const DEFAULT_CATEGORIES = {
+            'Produce': { emoji: '🥬', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            'Dairy & Eggs': { emoji: '🥛', badge: 'bg-sky-100 text-sky-800 border-sky-200' },
+            'Bakery': { emoji: '🥖', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+            'Meat & Seafood': { emoji: '🥩', badge: 'bg-rose-100 text-rose-800 border-rose-200' },
+            'Pantry': { emoji: '🥫', badge: 'bg-orange-100 text-orange-800 border-orange-200' },
+            'Frozen': { emoji: '🧊', badge: 'bg-cyan-100 text-cyan-800 border-cyan-200' },
+            'Beverages': { emoji: '🧃', badge: 'bg-purple-100 text-purple-800 border-purple-200' },
+            'Household': { emoji: '🧻', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+            'Other': { emoji: '📦', badge: 'bg-slate-100 text-slate-800 border-slate-200' }
+        };
+
+        const CURATED_EMOJIS = ['🍿', '🐾', '🌶️', '👶', '🥤', '🧹', '💊', '🛒', '🧀', '🍫'];
+        const CURATED_COLORS = [
+            { name: 'Emerald', swatch: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            { name: 'Sky', swatch: 'bg-sky-500', badge: 'bg-sky-100 text-sky-800 border-sky-200' },
+            { name: 'Amber', swatch: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+            { name: 'Rose', swatch: 'bg-rose-500', badge: 'bg-rose-100 text-rose-800 border-rose-200' },
+            { name: 'Purple', swatch: 'bg-purple-500', badge: 'bg-purple-100 text-purple-800 border-purple-200' },
+            { name: 'Indigo', swatch: 'bg-indigo-500', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+            { name: 'Teal', swatch: 'bg-teal-500', badge: 'bg-teal-100 text-teal-800 border-teal-200' },
+            { name: 'Pink', swatch: 'bg-pink-500', badge: 'bg-pink-100 text-pink-800 border-pink-200' }
+        ];
+
+        const STORAGE_KEY = 'freshcart_grocery_items_v1';
+        const PREFS_KEY = 'freshcart_prefs_v1';
+        const CUSTOM_AISLES_KEY = 'freshcart_custom_aisles_v1';
+
+        // Application State
+        let items = [];
+        let customCategories = {};
+        const currentYearMonth = new Date().toISOString().slice(0, 7);
+        let prefs = {
+            activeTab: 'to-buy', // 'to-buy' | 'completed' | 'deleted'
+            selectedCategory: 'All',
+            groupByCategory: true,
+            currency: '$',
+            budget: null,
+            activeMonth: currentYearMonth
+        };
+        let editingPriceItemId = null;
+
+        // Modal Selection State
+        let selectedModalEmoji = CURATED_EMOJIS[0];
+        let selectedModalColor = CURATED_COLORS[0].badge;
+
+        /**
+         * Returns combined dictionary of built-in and user custom categories
+         */
+        function getAllCategories() {
+            return { ...DEFAULT_CATEGORIES, ...customCategories };
+        }
+
+        // DOM Elements
+        const form = document.getElementById('add-item-form');
+        const activeMonthInput = document.getElementById('active-month-input');
+        const nameInput = document.getElementById('item-name');
+        const qtyInput = document.getElementById('item-qty');
+        const priceInput = document.getElementById('item-price');
+        const categorySelect = document.getElementById('item-category');
+        
+        // Budget & Cost Elements
+        const currencySelect = document.getElementById('currency-select');
+        const addFormCurrency = document.getElementById('add-form-currency');
+        const btnToggleBudget = document.getElementById('btn-toggle-budget');
+        const budgetBtnLabel = document.getElementById('budget-btn-label');
+        const budgetForm = document.getElementById('budget-form');
+        const budgetInput = document.getElementById('budget-input');
+        const btnClearBudget = document.getElementById('btn-clear-budget');
+        const statRemainingCost = document.getElementById('stat-remaining-cost');
+        const statSpentCost = document.getElementById('stat-spent-cost');
+        const statTotalCost = document.getElementById('stat-total-cost');
+        const budgetProgressContainer = document.getElementById('budget-progress-container');
+        const budgetStatusText = document.getElementById('budget-status-text');
+        const budgetRemainingText = document.getElementById('budget-remaining-text');
+        const budgetProgressBar = document.getElementById('budget-progress-bar');
+        const completedTotalCostEl = document.getElementById('completed-total-cost');
+        const deletedTotalCostEl = document.getElementById('deleted-total-cost');
+        
+        // Sections & Containers
+        const toBuyControls = document.getElementById('to-buy-controls');
+        const sectionToBuy = document.getElementById('section-to-buy');
+        const sectionCompleted = document.getElementById('section-completed');
+        const sectionDeleted = document.getElementById('section-deleted');
+
+        const activeContainer = document.getElementById('active-list-container');
+        const completedContainer = document.getElementById('completed-list-container');
+        const deletedContainer = document.getElementById('deleted-list-container');
+
+        const emptyState = document.getElementById('empty-state');
+        const emptyCompletedState = document.getElementById('empty-completed-state');
+        const emptyDeletedState = document.getElementById('empty-deleted-state');
+        const filterContainer = document.getElementById('category-filters');
+        
+        // Tabs & Counters
+        const tabToBuy = document.getElementById('tab-to-buy');
+        const tabCompleted = document.getElementById('tab-completed');
+        const tabDeleted = document.getElementById('tab-deleted');
+        const tabCountToBuy = document.getElementById('tab-count-to-buy');
+        const tabCountCompleted = document.getElementById('tab-count-completed');
+        const tabCountDeleted = document.getElementById('tab-count-deleted');
+
+        const remainingCountEl = document.getElementById('remaining-count');
+        const totalCountEl = document.getElementById('total-count');
+        const completedCountEl = document.getElementById('completed-count');
+        const deletedCountEl = document.getElementById('deleted-count');
+        const progressRing = document.getElementById('progress-ring');
+        const progressPercent = document.getElementById('progress-percent');
+
+        // Action Buttons
+        const btnGroupCategory = document.getElementById('btn-group-category');
+        const btnGroupFlat = document.getElementById('btn-group-flat');
+        const btnLoadSample = document.getElementById('btn-load-sample');
+        const restockAllBtn = document.getElementById('restock-all-btn');
+        const clearCompletedBtn = document.getElementById('clear-completed-btn');
+        const emptyDeletedBtn = document.getElementById('empty-deleted-btn');
+        const btnExportJson = document.getElementById('btn-export-json');
+        const btnImportJson = document.getElementById('btn-import-json');
+        const jsonFileInput = document.getElementById('json-file-input');
+
+        // Custom Aisle Modal Elements
+        const aisleModal = document.getElementById('aisle-modal');
+        const newAisleForm = document.getElementById('new-aisle-form');
+        const customAisleNameInput = document.getElementById('custom-aisle-name');
+        const emojiPickerGrid = document.getElementById('emoji-picker-grid');
+        const colorPickerGrid = document.getElementById('color-picker-grid');
+        const customAislesManageSection = document.getElementById('custom-aisles-manage-section');
+        const customAislesList = document.getElementById('custom-aisles-list');
+
+        // Toast Notification Timer
+        let toastTimeout;
+
+        /**
+         * Initialize application on load
+         */
+        function init() {
+            loadState();
+            setupEventListeners();
+            render();
+        }
+
+        /**
+         * Load items and user preferences from localStorage safely
+         */
+        function loadState() {
+            try {
+                const savedItems = localStorage.getItem(STORAGE_KEY);
+                if (savedItems) {
+                    items = JSON.parse(savedItems).map(item => ({
+                        ...item,
+                        deleted: Boolean(item.deleted),
+                        price: item.price !== undefined && item.price !== null && item.price !== '' ? Number(item.price) : null
+                    }));
+                }
+                const savedCustomAisles = localStorage.getItem(CUSTOM_AISLES_KEY);
+                if (savedCustomAisles) {
+                    customCategories = JSON.parse(savedCustomAisles) || {};
+                }
+                const savedPrefs = localStorage.getItem(PREFS_KEY);
+                if (savedPrefs) {
+                    prefs = { ...prefs, ...JSON.parse(savedPrefs) };
+                }
+            } catch (error) {
+                console.error('Failed to load from localStorage:', error);
+                items = [];
+                customCategories = {};
+            }
+        }
+
+        /**
+         * Format numeric price with active currency symbol
+         */
+        function formatCurrency(amount) {
+            const symbol = prefs.currency || '$';
+            const num = Number(amount) || 0;
+            return `${symbol}${num.toFixed(2)}`;
+        }
+
+        /**
+         * Sum prices of an array of items
+         */
+        function sumItemPrices(list) {
+            return list.reduce((acc, item) => acc + (typeof item.price === 'number' && !isNaN(item.price) ? item.price : 0), 0);
+        }
+
+        /**
+         * Persist items, custom aisles, and preferences to localStorage
+         */
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+                localStorage.setItem(CUSTOM_AISLES_KEY, JSON.stringify(customCategories));
+                localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+            } catch (error) {
+                console.error('Failed to save to localStorage:', error);
+                showToast('Unable to save changes locally');
+            }
+        }
+
+        /**
+         * Show brief non-intrusive toast message
+         */
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2500);
+        }
+
+        /**
+         * Bind all UI event listeners
+         */
+        function setupEventListeners() {
+            // Add Item Form Submit
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = nameInput.value.trim();
+                const qty = qtyInput.value.trim();
+                const rawPrice = priceInput.value.trim();
+                const parsedPrice = rawPrice !== '' && !isNaN(parseFloat(rawPrice)) && parseFloat(rawPrice) >= 0
+                    ? Math.round(parseFloat(rawPrice) * 100) / 100
+                    : null;
+                const category = categorySelect.value;
+
+                if (!name || category === '__NEW_AISLE__') return;
+
+                addItem(name, qty, category, parsedPrice);
+                
+                // Reset inputs and keep focus on item name for rapid entry
+                nameInput.value = '';
+                qtyInput.value = '';
+                priceInput.value = '';
+                nameInput.focus();
+            });
+
+            // Currency Selector Change
+            currencySelect.addEventListener('change', (e) => {
+                prefs.currency = e.target.value;
+                saveState();
+                render();
+                showToast(`Currency set to ${prefs.currency}`);
+            });
+
+            // Active Monthly Cycle Selector Change
+            activeMonthInput.addEventListener('change', (e) => {
+                if (e.target.value) {
+                    prefs.activeMonth = e.target.value;
+                    saveState();
+                    showToast(`Switched list cycle to ${prefs.activeMonth}`);
+                }
+            });
+
+            // Toggle Inline Budget Form
+            btnToggleBudget.addEventListener('click', () => {
+                const isHidden = budgetForm.classList.contains('hidden');
+                if (isHidden) {
+                    budgetForm.classList.remove('hidden');
+                    budgetForm.classList.add('flex');
+                    budgetInput.value = prefs.budget !== null ? prefs.budget : '';
+                    setTimeout(() => budgetInput.focus(), 40);
+                } else {
+                    budgetForm.classList.add('hidden');
+                    budgetForm.classList.remove('flex');
+                }
+            });
+
+            // Save Trip Budget
+            budgetForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = parseFloat(budgetInput.value);
+                if (!isNaN(val) && val > 0) {
+                    prefs.budget = Math.round(val * 100) / 100;
+                    saveState();
+                    render();
+                    showToast(`Trip budget set to ${formatCurrency(prefs.budget)}`);
+                }
+                budgetForm.classList.add('hidden');
+                budgetForm.classList.remove('flex');
+            });
+
+            // Remove Trip Budget
+            btnClearBudget.addEventListener('click', () => {
+                prefs.budget = null;
+                budgetForm.classList.add('hidden');
+                budgetForm.classList.remove('flex');
+                saveState();
+                render();
+                showToast('Trip budget removed');
+            });
+
+            // Handle selecting "+ New Aisle..." directly inside the dropdown
+            categorySelect.addEventListener('change', (e) => {
+                if (e.target.value === '__NEW_AISLE__') {
+                    // Revert temporarily to first category and open modal
+                    e.target.value = Object.keys(getAllCategories())[0];
+                    openAisleModal();
+                }
+            });
+
+            // Open / Close Custom Aisle Modal
+            document.getElementById('btn-open-new-aisle').addEventListener('click', openAisleModal);
+            document.getElementById('btn-filter-new-aisle').addEventListener('click', openAisleModal);
+            document.getElementById('btn-close-aisle-modal').addEventListener('click', closeAisleModal);
+            document.getElementById('btn-cancel-aisle').addEventListener('click', closeAisleModal);
+
+            aisleModal.addEventListener('click', (e) => {
+                if (e.target === aisleModal) closeAisleModal();
+            });
+
+            // Create New Custom Aisle Form Submit
+            newAisleForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const rawName = customAisleNameInput.value.trim();
+                if (!rawName) return;
+
+                const allCats = getAllCategories();
+                const existingKey = Object.keys(allCats).find(
+                    k => k.toLowerCase() === rawName.toLowerCase()
+                );
+
+                if (existingKey) {
+                    categorySelect.value = existingKey;
+                    closeAisleModal();
+                    showToast(`Selected existing aisle "${existingKey}"`);
+                    return;
+                }
+
+                customCategories[rawName] = {
+                    emoji: selectedModalEmoji,
+                    badge: selectedModalColor
+                };
+
+                saveState();
+                render();
+
+                // Pre-select newly created aisle in dropdown
+                categorySelect.value = rawName;
+                closeAisleModal();
+                showToast(`Created aisle "${selectedModalEmoji} ${rawName}"`);
+            });
+
+            // Group by Aisle vs Flat List toggles
+            btnGroupCategory.addEventListener('click', () => {
+                prefs.groupByCategory = true;
+                saveState();
+                render();
+            });
+
+            btnGroupFlat.addEventListener('click', () => {
+                prefs.groupByCategory = false;
+                saveState();
+                render();
+            });
+
+            // Load sample grocery items
+            btnLoadSample.addEventListener('click', () => {
+                const samples = [
+                    { name: 'Organic Bananas', qty: '1 bunch', category: 'Produce', price: 2.49 },
+                    { name: 'Hass Avocados', qty: '3', category: 'Produce', price: 4.50 },
+                    { name: 'Whole Milk', qty: '1 gallon', category: 'Dairy & Eggs', price: 4.29 },
+                    { name: 'Pasture-Raised Eggs', qty: '1 dozen', category: 'Dairy & Eggs', price: 5.99 },
+                    { name: 'Sourdough Bread', qty: '1 loaf', category: 'Bakery', price: 4.75 },
+                    { name: 'Chicken Breast', qty: '1.5 lbs', category: 'Meat & Seafood', price: 9.49 },
+                    { name: 'Olive Oil', qty: '1 bottle', category: 'Pantry', price: 11.99 },
+                    { name: 'Sparkling Water', qty: '12 pack', category: 'Beverages', price: 5.49 }
+                ];
+                samples.forEach(s => {
+                    items.push({
+                        id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + Math.random(),
+                        name: s.name,
+                        qty: s.qty,
+                        category: s.category,
+                        price: s.price,
+                        completed: false,
+                        deleted: false,
+                        createdAt: Date.now()
+                    });
+                });
+                saveState();
+                render();
+                showToast('Sample grocery list loaded with prices');
+            });
+
+            // Restock all completed items back to To Buy for a new monthly shopping cycle
+            restockAllBtn.addEventListener('click', () => {
+                const completedItems = items.filter(i => i.completed && !i.deleted);
+                if (completedItems.length === 0) return;
+
+                // Advance activeMonth by 1 month automatically
+                const [yearStr, monthStr] = (prefs.activeMonth || currentYearMonth).split('-');
+                const nextDate = new Date(Number(yearStr), Number(monthStr), 1);
+                const nextYearMonth = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+
+                items = items.map(item =>
+                    (item.completed && !item.deleted) ? { ...item, completed: false } : item
+                );
+                prefs.activeMonth = nextYearMonth;
+                prefs.activeTab = 'to-buy';
+                saveState();
+                render();
+                showToast(`Restocked ${completedItems.length} item${completedItems.length > 1 ? 's' : ''} for ${nextYearMonth}`);
+            });
+
+            // Move all completed items to Deleted (or clear them to trash)
+            clearCompletedBtn.addEventListener('click', () => {
+                const completedItems = items.filter(i => i.completed && !i.deleted);
+                if (completedItems.length === 0) return;
+                
+                items = items.map(item => {
+                    if (item.completed && !item.deleted) {
+                        return { ...item, deleted: true };
+                    }
+                    return item;
+                });
+                saveState();
+                render();
+                showToast(`Moved ${completedItems.length} completed item${completedItems.length > 1 ? 's' : ''} to Deleted`);
+            });
+
+            // Permanently empty all deleted items
+            emptyDeletedBtn.addEventListener('click', () => {
+                const deletedCount = items.filter(i => i.deleted).length;
+                if (deletedCount === 0) return;
+
+                items = items.filter(i => !i.deleted);
+                saveState();
+                render();
+                showToast(`Permanently deleted ${deletedCount} item${deletedCount > 1 ? 's' : ''}`);
+            });
+
+            // Export full state (items, custom aisles, currency, budget) as downloadable JSON file
+            btnExportJson.addEventListener('click', exportDataAsJSON);
+
+            // Trigger hidden file input for JSON import
+            btnImportJson.addEventListener('click', () => {
+                jsonFileInput.value = '';
+                jsonFileInput.click();
+            });
+
+            // Handle selected JSON file upload
+            jsonFileInput.addEventListener('change', handleJSONFileImport);
+        }
+
+        /**
+         * Export all grocery items, custom aisles, and preferences as a formatted .json download
+         */
+        function exportDataAsJSON() {
+            try {
+                const activeMonth = prefs.activeMonth || currentYearMonth;
+                const payload = {
+                    app: 'FreshCart',
+                    version: 1,
+                    month: activeMonth,
+                    exportedAt: new Date().toISOString(),
+                    preferences: {
+                        activeMonth: activeMonth,
+                        currency: prefs.currency || '$',
+                        budget: prefs.budget ?? null,
+                        groupByCategory: Boolean(prefs.groupByCategory)
+                    },
+                    customAisles: customCategories,
+                    items: items
+                };
+
+                const jsonString = JSON.stringify(payload, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `freshcart-monthly-${activeMonth}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showToast(`Downloaded ${activeMonth} JSON (${items.length} item${items.length === 1 ? '' : 's'})`);
+            } catch (error) {
+                console.error('JSON Export failed:', error);
+                showToast('Failed to export JSON file');
+            }
+        }
+
+        /**
+         * Parse and restore grocery items, custom aisles, and settings from an uploaded .json file
+         */
+        function handleJSONFileImport(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+
+                    // Support both FreshCart wrapped object format and raw array of items
+                    const importedRawItems = Array.isArray(parsed)
+                        ? parsed
+                        : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+
+                    if (!importedRawItems) {
+                        showToast('Invalid JSON format: missing grocery items');
+                        return;
+                    }
+
+                    // Sanitize and normalize imported items
+                    const sanitizedItems = importedRawItems
+                        .filter(entry => entry && typeof entry.name === 'string' && entry.name.trim() !== '')
+                        .map(entry => ({
+                            id: entry.id || (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + Math.random()),
+                            name: entry.name.trim(),
+                            qty: typeof entry.qty === 'string' ? entry.qty.trim() : '',
+                            category: typeof entry.category === 'string' && entry.category.trim() ? entry.category.trim() : 'Other',
+                            price: entry.price !== undefined && entry.price !== null && entry.price !== '' && !isNaN(Number(entry.price))
+                                ? Math.round(Number(entry.price) * 100) / 100
+                                : null,
+                            completed: Boolean(entry.completed),
+                            deleted: Boolean(entry.deleted),
+                            createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : Date.now()
+                        }));
+
+                    // Merge custom aisles if present in backup
+                    if (parsed && parsed.customAisles && typeof parsed.customAisles === 'object') {
+                        Object.entries(parsed.customAisles).forEach(([aisleName, meta]) => {
+                            if (meta && typeof meta.emoji === 'string' && typeof meta.badge === 'string') {
+                                customCategories[aisleName] = {
+                                    emoji: meta.emoji,
+                                    badge: meta.badge
+                                };
+                            }
+                        });
+                    }
+
+                    // Restore currency, activeMonth & budget if present
+                    if (parsed && parsed.preferences && typeof parsed.preferences === 'object') {
+                        if (typeof parsed.preferences.activeMonth === 'string') {
+                            prefs.activeMonth = parsed.preferences.activeMonth;
+                        }
+                        if (typeof parsed.preferences.currency === 'string') {
+                            prefs.currency = parsed.preferences.currency;
+                        }
+                        if (parsed.preferences.budget === null || (typeof parsed.preferences.budget === 'number' && parsed.preferences.budget > 0)) {
+                            prefs.budget = parsed.preferences.budget;
+                        }
+                        if (typeof parsed.preferences.groupByCategory === 'boolean') {
+                            prefs.groupByCategory = parsed.preferences.groupByCategory;
+                        }
+                    } else if (parsed && typeof parsed.month === 'string') {
+                        prefs.activeMonth = parsed.month;
+                    }
+
+                    items = sanitizedItems;
+                    prefs.selectedCategory = 'All';
+                    saveState();
+                    render();
+                    showToast(`Imported ${sanitizedItems.length} item${sanitizedItems.length === 1 ? '' : 's'} from JSON`);
+                } catch (err) {
+                    console.error('JSON Import failed:', err);
+                    showToast('Could not read JSON file — check file syntax');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * Add a new grocery item to state
+         */
+        function addItem(name, qty, category, price = null) {
+            const newItem = {
+                id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + Math.random(),
+                name,
+                qty,
+                category,
+                price,
+                completed: false,
+                deleted: false,
+                createdAt: Date.now()
+            };
+            items.unshift(newItem);
+            prefs.activeTab = 'to-buy';
+            saveState();
+            render();
+            showToast(`Added "${name}"`);
+        }
+
+        /**
+         * Switch active tab ('to-buy', 'completed', 'deleted')
+         */
+        window.setActiveTab = function(tab) {
+            prefs.activeTab = tab;
+            editingPriceItemId = null;
+            saveState();
+            render();
+        };
+
+        /**
+         * Toggle item completed status
+         */
+        window.toggleItem = function(id) {
+            items = items.map(item =>
+                item.id === id ? { ...item, completed: !item.completed } : item
+            );
+            saveState();
+            render();
+        };
+
+        /**
+         * Soft-delete an item (move to Deleted tab)
+         */
+        window.deleteItem = function(id) {
+            const target = items.find(i => i.id === id);
+            items = items.map(item =>
+                item.id === id ? { ...item, deleted: true } : item
+            );
+            saveState();
+            render();
+            if (target) showToast(`Moved "${target.name}" to Deleted`);
+        };
+
+        /**
+         * Restore a deleted item back to To Buy
+         */
+        window.restoreItem = function(id) {
+            const target = items.find(i => i.id === id);
+            items = items.map(item =>
+                item.id === id ? { ...item, deleted: false, completed: false } : item
+            );
+            saveState();
+            render();
+            if (target) showToast(`Restored "${target.name}" to To Buy`);
+        };
+
+        /**
+         * Permanently delete a single item
+         */
+        window.permanentlyDeleteItem = function(id) {
+            items = items.filter(item => item.id !== id);
+            saveState();
+            render();
+            showToast('Item permanently deleted');
+        };
+
+        /**
+         * Trigger inline price editor for a specific item
+         */
+        window.startEditPrice = function(id, event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            editingPriceItemId = id;
+            render();
+            const input = document.getElementById(`inline-price-input-${id}`);
+            if (input) {
+                input.focus();
+                input.select();
+            }
+        };
+
+        /**
+         * Save inline edited price for an item
+         */
+        window.saveItemPrice = function(id, event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            const input = document.getElementById(`inline-price-input-${id}`);
+            if (!input) return;
+
+            const raw = input.value.trim();
+            const parsed = raw !== '' && !isNaN(parseFloat(raw)) && parseFloat(raw) >= 0
+                ? Math.round(parseFloat(raw) * 100) / 100
+                : null;
+
+            items = items.map(item =>
+                item.id === id ? { ...item, price: parsed } : item
+            );
+            editingPriceItemId = null;
+            saveState();
+            render();
+            showToast(parsed !== null ? `Price updated to ${formatCurrency(parsed)}` : 'Price cleared');
+        };
+
+        /**
+         * Cancel inline price edit
+         */
+        window.cancelEditPrice = function(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            editingPriceItemId = null;
+            render();
+        };
+
+        /**
+         * Open the Custom Aisle creation & management modal
+         */
+        function openAisleModal() {
+            customAisleNameInput.value = '';
+            selectedModalEmoji = CURATED_EMOJIS[0];
+            selectedModalColor = CURATED_COLORS[0].badge;
+            renderAisleModalPickers();
+            renderCustomAislesManageList();
+            aisleModal.classList.remove('hidden');
+            aisleModal.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+            setTimeout(() => customAisleNameInput.focus(), 50);
+        }
+
+        /**
+         * Close the Custom Aisle modal
+         */
+        function closeAisleModal() {
+            aisleModal.classList.add('hidden');
+            aisleModal.classList.remove('flex');
+        }
+
+        /**
+         * Render emoji and color swatches inside the Custom Aisle modal
+         */
+        function renderAisleModalPickers() {
+            emojiPickerGrid.innerHTML = CURATED_EMOJIS.map(emoji => {
+                const isSelected = selectedModalEmoji === emoji;
+                return `
+                    <button
+                        type="button"
+                        onclick="selectModalEmoji('${emoji}')"
+                        class="py-2 rounded-xl text-xl flex items-center justify-center border transition-all cursor-pointer ${
+                            isSelected
+                            ? 'bg-brand-50 border-brand-500 ring-2 ring-brand-500/30 scale-105'
+                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                        }"
+                    >${emoji}</button>
+                `;
+            }).join('');
+
+            colorPickerGrid.innerHTML = CURATED_COLORS.map(c => {
+                const isSelected = selectedModalColor === c.badge;
+                return `
+                    <button
+                        type="button"
+                        onclick="selectModalColor('${c.badge}')"
+                        title="${c.name}"
+                        class="w-7 h-7 rounded-full ${c.swatch} flex items-center justify-center transition-all cursor-pointer ${
+                            isSelected ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : 'opacity-80 hover:opacity-100'
+                        }"
+                    >
+                        ${isSelected ? '<span class="w-2 h-2 rounded-full bg-white"></span>' : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectModalEmoji = function(emoji) {
+            selectedModalEmoji = emoji;
+            renderAisleModalPickers();
+        };
+
+        window.selectModalColor = function(badgeClass) {
+            selectedModalColor = badgeClass;
+            renderAisleModalPickers();
+        };
+
+        /**
+         * Render existing custom aisles inside the modal so users can delete them
+         */
+        function renderCustomAislesManageList() {
+            const customKeys = Object.keys(customCategories);
+            if (customKeys.length === 0) {
+                customAislesManageSection.classList.add('hidden');
+                return;
+            }
+
+            customAislesManageSection.classList.remove('hidden');
+            customAislesList.innerHTML = customKeys.map(key => {
+                const meta = customCategories[key];
+                const itemCount = items.filter(i => i.category === key && !i.deleted).length;
+                return `
+                    <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 px-3 py-2 rounded-xl">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border ${meta.badge}">
+                                <span>${meta.emoji}</span>
+                                <span class="truncate">${escapeHTML(key)}</span>
+                            </span>
+                            <span class="text-[11px] text-slate-400">(${itemCount} item${itemCount === 1 ? '' : 's'})</span>
+                        </div>
+                        <button
+                            type="button"
+                            onclick="deleteCustomAisle('${escapeHTML(key).replace(/'/g, "\\'")}')"
+                            title="Delete custom aisle"
+                            class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        >
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        /**
+         * Delete a custom aisle and reassign its items to "Other"
+         */
+        window.deleteCustomAisle = function(aisleName) {
+            if (!customCategories[aisleName]) return;
+
+            delete customCategories[aisleName];
+
+            // Reassign any items belonging to the deleted custom aisle to "Other"
+            items = items.map(item =>
+                item.category === aisleName ? { ...item, category: 'Other' } : item
+            );
+
+            if (prefs.selectedCategory === aisleName) {
+                prefs.selectedCategory = 'All';
+            }
+
+            saveState();
+            render();
+            renderCustomAislesManageList();
+            showToast(`Removed "${aisleName}" (items moved to Other)`);
+        };
+
+        /**
+         * Populate the Add Item aisle dropdown with built-in + custom aisles
+         */
+        function renderCategoryDropdown() {
+            const currentSelection = categorySelect.value;
+            const allCategories = getAllCategories();
+
+            categorySelect.innerHTML = Object.keys(allCategories).map(cat => {
+                const meta = allCategories[cat];
+                return `<option value="${escapeHTML(cat)}">${meta.emoji} ${escapeHTML(cat)}</option>`;
+            }).join('') + `<option value="__NEW_AISLE__">➕ + New Aisle...</option>`;
+
+            if (currentSelection && allCategories[currentSelection]) {
+                categorySelect.value = currentSelection;
+            }
+        }
+
+        /**
+         * Render category filter pills (only counts active To Buy items)
+         */
+        function renderFilters() {
+            const allCategoriesObj = getAllCategories();
+            const allCategories = ['All', ...Object.keys(allCategoriesObj)];
+            
+            // Count active To Buy items per category
+            const counts = { All: items.filter(i => !i.completed && !i.deleted).length };
+            Object.keys(allCategoriesObj).forEach(cat => {
+                counts[cat] = items.filter(i => !i.completed && !i.deleted && i.category === cat).length;
+            });
+
+            filterContainer.innerHTML = allCategories.map(cat => {
+                const isSelected = prefs.selectedCategory === cat;
+                const count = counts[cat] || 0;
+                const isCustom = Boolean(customCategories[cat]);
+                const emoji = cat === 'All' ? '🛒' : allCategoriesObj[cat].emoji;
+
+                // Show 'All', currently selected, any category with items, or user-created custom aisles
+                if (cat !== 'All' && count === 0 && !isSelected && !isCustom) {
+                    return '';
+                }
+
+                return `
+                    <button 
+                        type="button"
+                        onclick="setCategoryFilter('${escapeHTML(cat).replace(/'/g, "\\'")}')"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+                            isSelected 
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }"
+                    >
+                        <span>${emoji}</span>
+                        <span>${escapeHTML(cat)}</span>
+                        <span class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] ${
+                            isSelected ? 'bg-slate-700 text-slate-200' : 'bg-slate-100 text-slate-500'
+                        }">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Update active category filter
+         */
+        window.setCategoryFilter = function(category) {
+            prefs.selectedCategory = category;
+            saveState();
+            render();
+        };
+
+        /**
+         * Create HTML markup for a single grocery item row
+         */
+        function createItemHTML(item) {
+            const catMeta = CATEGORIES[item.category] || CATEGORIES['Other'];
+            
+            return `
+                <div class="group bg-white border ${item.completed ? 'border-slate-200/60 bg-slate-50/70' : 'border-slate-200 hover:border-brand-300'} rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all shadow-xs">
+                    <!-- Large Easy-to-Tap Checkbox + Label Area -->
+                    <label class="flex items-center gap-3.5 flex-1 cursor-pointer select-none min-w-0 py-0.5">
+                        <div class="relative flex items-center justify-center shrink-0">
+                            <input 
+                                type="checkbox" 
+                                ${item.completed ? 'checked' : ''} 
+                                onchange="toggleItem('${item.id}')"
+                                class="peer appearance-none w-6 h-6 rounded-lg border-2 ${item.completed ? 'border-brand-500 bg-brand-500' : 'border-slate-300 bg-white group-hover:border-brand-400'} transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                            >
+                            <i data-lucide="check" class="w-4 h-4 text-white absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity stroke-[3]"></i>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
+                            <span class="text-base font-medium truncate transition-all ${item.completed ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                ${escapeHTML(item.name)}
+                            </span>
+                            
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${item.qty ? `
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${item.completed ? 'bg-slate-200/70 text-slate-400' : 'bg-slate-100 text-slate-700'}">
+                                        ${escapeHTML(item.qty)}
+                                    </span>
+                                ` : ''}
+                                
+                                ${(!prefs.groupByCategory || item.completed) ? `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${item.completed ? 'bg-slate-100 text-slate-400 border-slate-200' : catMeta.badge}">
+                                        <span>${catMeta.emoji}</span>
+                                        <span>${item.category}</span>
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- Delete Item Button -->
+                    <button 
+                        type="button" 
+                        onclick="deleteItem('${item.id}')"
+                        aria-label="Delete ${escapeHTML(item.name)}"
+                        class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0"
+                    >
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        /**
+         * Escape HTML entities to prevent XSS from user input
+         */
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        /**
+         * Create HTML markup for a single grocery item row (adapts to To Buy, Completed, or Deleted state)
+         */
+        function createItemHTML(item) {
+            const allCategories = getAllCategories();
+            const catMeta = allCategories[item.category] || DEFAULT_CATEGORIES['Other'];
+            const hasPrice = typeof item.price === 'number' && !isNaN(item.price);
+
+            // Render Deleted Item Card (Restore + Delete Forever actions)
+            if (item.deleted) {
+                return `
+                    <div class="group bg-white border border-slate-200/80 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all shadow-xs">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
+                                <span class="text-base font-medium text-slate-600 line-through truncate">
+                                    ${escapeHTML(item.name)}
+                                </span>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    ${item.qty ? `
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-500">
+                                            ${escapeHTML(item.qty)}
+                                        </span>
+                                    ` : ''}
+                                    ${hasPrice ? `
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-500 tabular-nums">
+                                            ${formatCurrency(item.price)}
+                                        </span>
+                                    ` : ''}
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border bg-slate-50 text-slate-500 border-slate-200">
+                                        <span>${catMeta.emoji}</span>
+                                        <span>${escapeHTML(item.category)}</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button 
+                                type="button" 
+                                onclick="restoreItem('${item.id}')"
+                                title="Restore to To Buy"
+                                class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition-colors cursor-pointer"
+                            >
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                <span>Restore</span>
+                            </button>
+                            <button 
+                                type="button" 
+                                onclick="permanentlyDeleteItem('${item.id}')"
+                                aria-label="Delete ${escapeHTML(item.name)} forever"
+                                title="Delete Forever"
+                                class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                            >
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Price Badge or Inline Editor Markup
+            const isEditingPrice = editingPriceItemId === item.id;
+            const priceControlHTML = isEditingPrice
+                ? `
+                    <form onsubmit="saveItemPrice('${item.id}', event)" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 bg-white border border-brand-400 rounded-lg px-1.5 py-0.5 shadow-xs">
+                        <span class="text-xs font-bold text-slate-500">${escapeHTML(prefs.currency || '$')}</span>
+                        <input 
+                            type="number" 
+                            id="inline-price-input-${item.id}"
+                            step="0.01" 
+                            min="0" 
+                            value="${hasPrice ? item.price.toFixed(2) : ''}"
+                            placeholder="0.00"
+                            onkeydown="if(event.key==='Escape') cancelEditPrice(event)"
+                            class="w-16 text-xs font-bold text-slate-900 focus:outline-none tabular-nums"
+                        >
+                        <button type="submit" title="Save price" class="p-0.5 text-brand-600 hover:bg-brand-50 rounded cursor-pointer">
+                            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="cancelEditPrice(event)" title="Cancel" class="p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </form>
+                `
+                : `
+                    <button 
+                        type="button"
+                        onclick="startEditPrice('${item.id}', event)"
+                        title="${hasPrice ? 'Click to edit price' : 'Click to add price'}"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer tabular-nums ${
+                            hasPrice
+                                ? (item.completed
+                                    ? 'bg-emerald-50/80 text-emerald-700/80 border border-emerald-200/70 hover:bg-emerald-100'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100')
+                                : 'bg-slate-100/80 text-slate-400 border border-dashed border-slate-300 hover:text-slate-700 hover:border-slate-400'
+                        }"
+                    >
+                        <span>${hasPrice ? formatCurrency(item.price) : `+ ${escapeHTML(prefs.currency || '$')} Price`}</span>
+                    </button>
+                `;
+            
+            // Render To Buy or Completed Item Card
+            return `
+                <div class="group bg-white border ${item.completed ? 'border-slate-200/70 bg-slate-50/60' : 'border-slate-200 hover:border-brand-300'} rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all shadow-xs">
+                    <!-- Large Easy-to-Tap Checkbox + Label Area -->
+                    <label class="flex items-center gap-3.5 flex-1 cursor-pointer select-none min-w-0 py-0.5">
+                        <div class="relative flex items-center justify-center shrink-0">
+                            <input 
+                                type="checkbox" 
+                                ${item.completed ? 'checked' : ''} 
+                                onchange="toggleItem('${item.id}')"
+                                class="peer appearance-none w-6 h-6 rounded-lg border-2 ${item.completed ? 'border-brand-500 bg-brand-500' : 'border-slate-300 bg-white group-hover:border-brand-400'} transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                            >
+                            <i data-lucide="check" class="w-4 h-4 text-white absolute pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity stroke-[3]"></i>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
+                            <span class="text-base font-medium truncate transition-all ${item.completed ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                ${escapeHTML(item.name)}
+                            </span>
+                            
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${item.qty ? `
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${item.completed ? 'bg-slate-200/70 text-slate-400' : 'bg-slate-100 text-slate-700'}">
+                                        ${escapeHTML(item.qty)}
+                                    </span>
+                                ` : ''}
+
+                                ${priceControlHTML}
+                                
+                                ${(!prefs.groupByCategory || item.completed) ? `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${item.completed ? 'bg-slate-100 text-slate-400 border-slate-200' : catMeta.badge}">
+                                        <span>${catMeta.emoji}</span>
+                                        <span>${escapeHTML(item.category)}</span>
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- Move to Deleted Button -->
+                    <button 
+                        type="button" 
+                        onclick="deleteItem('${item.id}')"
+                        aria-label="Move ${escapeHTML(item.name)} to Deleted"
+                        title="Move to Deleted"
+                        class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0"
+                    >
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        /**
+         * Escape HTML entities to prevent XSS from user input
+         */
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        /**
+         * Main Render Loop
+         */
+        function render() {
+            // Separate items into 3 distinct buckets
+            const activeItems = items.filter(i => !i.completed && !i.deleted);
+            const completedItems = items.filter(i => i.completed && !i.deleted);
+            const deletedItems = items.filter(i => i.deleted);
+
+            // Sync Active Month, Currency & Financial Summary Bar
+            activeMonthInput.value = prefs.activeMonth || currentYearMonth;
+            const sym = prefs.currency || '$';
+            currencySelect.value = sym;
+            addFormCurrency.textContent = sym;
+            document.querySelectorAll('.currency-symbol-label').forEach(el => {
+                el.textContent = sym;
+            });
+
+            const remainingCost = sumItemPrices(activeItems);
+            const spentCost = sumItemPrices(completedItems);
+            const totalTripCost = remainingCost + spentCost;
+            const deletedCost = sumItemPrices(deletedItems);
+
+            statRemainingCost.textContent = formatCurrency(remainingCost);
+            statSpentCost.textContent = formatCurrency(spentCost);
+            statTotalCost.textContent = formatCurrency(totalTripCost);
+            completedTotalCostEl.textContent = formatCurrency(spentCost);
+            deletedTotalCostEl.textContent = formatCurrency(deletedCost);
+
+            // Update Budget Bar if budget is set
+            if (typeof prefs.budget === 'number' && prefs.budget > 0) {
+                budgetBtnLabel.textContent = `Budget: ${formatCurrency(prefs.budget)}`;
+                budgetProgressContainer.classList.remove('hidden');
+
+                const ratio = totalTripCost / prefs.budget;
+                const pct = Math.round(ratio * 100);
+                const clampedWidth = Math.min(pct, 100);
+                const diff = prefs.budget - totalTripCost;
+
+                budgetStatusText.textContent = `${pct}% of ${formatCurrency(prefs.budget)} budget`;
+                budgetProgressBar.style.width = `${clampedWidth}%`;
+
+                if (diff < 0) {
+                    budgetProgressBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
+                    budgetRemainingText.className = 'text-rose-600 font-bold tabular-nums';
+                    budgetRemainingText.textContent = `${formatCurrency(Math.abs(diff))} over budget`;
+                } else if (ratio >= 0.85) {
+                    budgetProgressBar.className = 'h-full bg-amber-500 rounded-full transition-all duration-300';
+                    budgetRemainingText.className = 'text-amber-600 font-bold tabular-nums';
+                    budgetRemainingText.textContent = `${formatCurrency(diff)} left`;
+                } else {
+                    budgetProgressBar.className = 'h-full bg-brand-500 rounded-full transition-all duration-300';
+                    budgetRemainingText.className = 'text-emerald-600 font-semibold tabular-nums';
+                    budgetRemainingText.textContent = `${formatCurrency(diff)} left`;
+                }
+            } else {
+                budgetBtnLabel.textContent = 'Set Budget';
+                budgetProgressContainer.classList.add('hidden');
+            }
+
+            // Update Tab Active Styling & Counts
+            const baseTabClass = 'flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer';
+            const activeTabClass = `${baseTabClass} bg-white text-slate-900 shadow-sm`;
+            const inactiveTabClass = `${baseTabClass} text-slate-600 hover:text-slate-900`;
+
+            tabToBuy.className = prefs.activeTab === 'to-buy' ? activeTabClass : inactiveTabClass;
+            tabCompleted.className = prefs.activeTab === 'completed' ? activeTabClass : inactiveTabClass;
+            tabDeleted.className = prefs.activeTab === 'deleted' ? activeTabClass : inactiveTabClass;
+
+            tabCountToBuy.textContent = activeItems.length;
+            tabCountCompleted.textContent = completedItems.length;
+            tabCountDeleted.textContent = deletedItems.length;
+
+            // Show/Hide Sections based on Active Tab
+            toBuyControls.classList.toggle('hidden', prefs.activeTab !== 'to-buy');
+            sectionToBuy.classList.toggle('hidden', prefs.activeTab !== 'to-buy');
+            sectionCompleted.classList.toggle('hidden', prefs.activeTab !== 'completed');
+            sectionDeleted.classList.toggle('hidden', prefs.activeTab !== 'deleted');
+
+            // Update View Mode Toggle Buttons
+            if (prefs.groupByCategory) {
+                btnGroupCategory.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm flex items-center gap-1.5 cursor-pointer';
+                btnGroupFlat.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer';
+            } else {
+                btnGroupFlat.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm flex items-center gap-1.5 cursor-pointer';
+                btnGroupCategory.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer';
+            }
+
+            // Show/hide sample list button if totally empty
+            if (items.length === 0) {
+                btnLoadSample.classList.remove('hidden');
+            } else {
+                btnLoadSample.classList.add('hidden');
+            }
+            // Render Filter Bar & Dropdown
+            renderCategoryDropdown();
+            renderFilters();
+
+            // Apply Category Filter to Active Items
+            const filteredActive = prefs.selectedCategory === 'All' 
+                ? activeItems 
+                : activeItems.filter(i => i.category === prefs.selectedCategory);
+
+            // Update Header Progress Counters & Ring (excludes deleted items)
+            const totalNonDeleted = activeItems.length + completedItems.length;
+            const remaining = activeItems.length;
+            const completed = completedItems.length;
+            const percent = totalNonDeleted === 0 ? 0 : Math.round((completed / totalNonDeleted) * 100);
+
+            remainingCountEl.textContent = remaining;
+            totalCountEl.textContent = totalNonDeleted;
+            completedCountEl.textContent = completed;
+            deletedCountEl.textContent = deletedItems.length;
+            progressPercent.textContent = `${percent}%`;
+            progressRing.setAttribute('stroke-dasharray', `${percent}, 100`);
+
+            // 1. Render "To Buy" List
+            if (filteredActive.length === 0) {
+                activeContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                if (totalNonDeleted > 0 && remaining === 0) {
+                    emptyState.querySelector('h3').textContent = 'All items completed!';
+                    emptyState.querySelector('p').textContent = 'Check the Completed tab to review your purchased items.';
+                } else if (prefs.selectedCategory !== 'All') {
+                    emptyState.querySelector('h3').textContent = `No items in ${prefs.selectedCategory}`;
+                    emptyState.querySelector('p').textContent = 'Select "All" above or add a new item to this aisle.';
+                } else {
+                    emptyState.querySelector('h3').textContent = 'Your shopping list is empty';
+                    emptyState.querySelector('p').textContent = 'Add items above to start building your grocery list.';
+                }
+            } else {
+                emptyState.classList.add('hidden');
+
+                if (prefs.groupByCategory && prefs.selectedCategory === 'All') {
+                    const allCategoriesObj = getAllCategories();
+                    const groupedHTML = Object.keys(allCategoriesObj).map(cat => {
+                        const catItems = filteredActive.filter(i => i.category === cat);
+                        if (catItems.length === 0) return '';
+
+                        const meta = allCategoriesObj[cat];
+                        const aisleSubtotal = sumItemPrices(catItems);
+                        return `
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between px-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-base">${meta.emoji}</span>
+                                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">${escapeHTML(cat)}</h2>
+                                        <span class="text-xs font-semibold text-slate-400">(${catItems.length})</span>
+                                    </div>
+                                    ${aisleSubtotal > 0 ? `
+                                        <span class="text-xs font-bold text-slate-600 bg-slate-200/70 px-2 py-0.5 rounded-md tabular-nums">
+                                            ${formatCurrency(aisleSubtotal)}
+                                        </span>
+                                    ` : ''}
+                                </div>
+                                <div class="space-y-2">
+                                    ${catItems.map(createItemHTML).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                    activeContainer.innerHTML = groupedHTML;
+                } else {
+                    activeContainer.innerHTML = `
+                        <div class="space-y-2">
+                            ${filteredActive.map(createItemHTML).join('')}
+                        </div>
+                    `;
+                }
+            }
+
+            // 2. Render "Completed" List
+            restockAllBtn.disabled = completedItems.length === 0;
+            clearCompletedBtn.disabled = completedItems.length === 0;
+            if (completedItems.length === 0) {
+                completedContainer.innerHTML = '';
+                emptyCompletedState.classList.remove('hidden');
+            } else {
+                emptyCompletedState.classList.add('hidden');
+                completedContainer.innerHTML = completedItems.map(createItemHTML).join('');
+            }
+
+            // 3. Render "Deleted" List
+            emptyDeletedBtn.disabled = deletedItems.length === 0;
+            if (deletedItems.length === 0) {
+                deletedContainer.innerHTML = '';
+                emptyDeletedState.classList.remove('hidden');
+            } else {
+                emptyDeletedState.classList.add('hidden');
+                deletedContainer.innerHTML = deletedItems.map(createItemHTML).join('');
+            }
+
+            // Initialize Lucide icons for newly injected DOM elements
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        // Start application
+        init();
+    </script>
+</body>
+</html>
